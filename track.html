@@ -172,6 +172,7 @@
     addRow(dl, 'من تاريخ', fmt(r.from));
     addRow(dl, 'إلى تاريخ', fmt(r.to));
     addRow(dl, 'عدد الأيام', String(r.days));
+    if (r.substitute) addRow(dl, 'الموظف البديل', r.substitute);
     addRow(dl, 'تاريخ تقديم الطلب', fmt(r.submitted));
     if (r.state !== 'pending' && r.decidedAt) addRow(dl, 'تاريخ القرار', fmt(r.decidedAt));
     $('form').style.display = 'none';
