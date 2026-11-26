@@ -84,7 +84,7 @@
       margin: 0 auto; box-shadow: none; overflow: hidden;
       break-inside: avoid; page-break-after: avoid;
     }
-    #login, #actions, #confirm, #fatal { display: none !important; }   /* التنبيه #warn يظهر في الطباعة */
+    #login, #actions, #confirm, #warn, #fatal { display: none !important; }
   }
   @media (max-width: 480px) { .title h1 { font-size: 1.1rem; } .row { font-size: .88rem; } dt, dd { padding: 4px 8px; } }
 </style>
@@ -208,6 +208,7 @@
     if (info.remaining !== null && info.remaining !== undefined) {
       addRow('الرصيد الحالي', info.remaining + ' يوم (من ' + info.category + ' سنوياً)');
     }
+    if (info.substitute) addRow('الموظف البديل', info.substitute);
     if (info.reason) addRow('السبب', info.reason);
     show('box', true);
 
