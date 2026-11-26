@@ -194,6 +194,12 @@
       <div class="days" id="days">عدد أيام الإجازة سيظهر هنا بعد اختيار التاريخين</div>
 
       <div class="field">
+        <label for="substitute">اسم الموظف البديل</label>
+        <input id="substitute" type="text" autocomplete="off" maxlength="100"
+               placeholder="اكتب اسم الموظف الذي سيحل محلك">
+      </div>
+
+      <div class="field">
         <label for="reason">سبب الإجازة</label>
         <textarea id="reason" placeholder="اكتب السبب باختصار"></textarea>
       </div>
@@ -376,7 +382,8 @@
     showError('');
     const data = {
       name: $('name').value.trim(), type: $('type').value,
-      from: $('from').value, to: $('to').value, reason: $('reason').value.trim()
+      from: $('from').value, to: $('to').value, reason: $('reason').value.trim(),
+      substitute: $('substitute').value.trim()
     };
     if (!data.name || !data.type || !data.from || !data.to) {
       return showError('يرجى تعبئة جميع الحقول المميزة بنجمة (*)');
