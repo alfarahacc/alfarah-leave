@@ -37,6 +37,12 @@
   .title h1 { margin: 0; font-size: 1.35rem; font-weight: 800; line-height: 1.4; color: var(--gold-dark); }
   .title p { margin: 0; color: var(--muted); font-size: .95rem; }
   .card { margin-bottom: 14px; }
+  .signatures {
+    display: flex; justify-content: space-between; gap: 12px;
+    margin-top: 30px; text-align: center; break-inside: avoid;
+  }
+  .signature { flex: 1; min-width: 0; font-weight: 600; }
+  .signature-line { display: block; margin: 34px 8px 0; border-top: 1px solid var(--gold); }
   dl { margin: 22px 0 14px; border: 1px solid var(--gold); border-radius: 4px; overflow: hidden; }
   .row { display: flex; align-items: stretch; border-bottom: 1px solid var(--line); font-size: .95rem; }
   .row:last-child { border-bottom: 0; }
@@ -123,6 +129,11 @@
     </div>
 
     <div class="center" id="result" style="display:none"></div>
+    <div class="signatures">
+      <div class="signature">مدير المشروع<span class="signature-line"></span></div>
+      <div class="signature">مدير الموقع<span class="signature-line"></span></div>
+      <div class="signature">مدير الادارة والمالية<span class="signature-line"></span></div>
+    </div>
   </div>
 </div>
 </main>
