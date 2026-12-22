@@ -4,8 +4,16 @@
 <meta charset="UTF-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title> طلب إجازة</title>
+<meta name="theme-color" content="#123f53">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="إجازات الفرح">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
@@ -76,6 +84,11 @@
     color: var(--muted); font-size: .95rem; cursor: pointer; user-select: none;
   }
   .showpw input { width: 18px; height: 18px; accent-color: var(--gold-dark); cursor: pointer; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .forgetpw {
+    display: block; margin: 8px auto 0; background: none; border: 0; font: inherit;
+    color: var(--muted); font-size: .9rem; text-decoration: underline; cursor: pointer; padding: 6px;
+  }
   /* ===== الطباعة: تظهر الخلفية والشعارات والألوان ===== */
   @page { size: A4; margin: 0; }
   html, body, .sheet, .sheet * {
@@ -101,13 +114,17 @@
     <h1>م/ طلب إجازة</h1>
     <p>مجمع الفرح السكني</p>
   </div>
-  <div class="center" id="login">
+  <form class="center" id="login" autocomplete="on">
     <p class="big" style="margin:0 0 6px">🔒 أدخل كلمة المرور للمتابعة</p>
-    <input class="pw" id="pw" type="password" autocomplete="current-password" placeholder="كلمة المرور">
+    <input class="sr-only" id="username" name="username" type="text" autocomplete="username" value="manager" readonly tabindex="-1" aria-hidden="true">
+    <label class="sr-only" for="pw">كلمة المرور</label>
+    <input class="pw" id="pw" name="password" type="password" autocomplete="current-password" placeholder="كلمة المرور">
     <label class="showpw"><input type="checkbox" id="showPw"> إظهار كلمة المرور</label>
-    <button class="btn ok" id="enter" type="button">دخول</button>
-    <div class="err" id="loginErr"></div>
-  </div>
+    <label class="showpw"><input type="checkbox" id="rememberPw" checked> تذكّر كلمة المرور على هذا الجهاز</label>
+    <button class="btn ok" id="enter" type="submit">دخول</button>
+    <button class="forgetpw" id="forgetPw" type="button" style="display:none">نسيان كلمة المرور المحفوظة</button>
+    <div class="err" id="loginErr" role="alert"></div>
+  </form>
 
   <div class="center card" id="fatal" style="display:none"></div>
 
@@ -148,7 +165,20 @@
 
   const $ = id => document.getElementById(id);
   let choice = null;
-  let PASSWORD = '';   // تُحفظ في الذاكرة فقط وتُرسل للسيرفر للتحقق عند كل عملية
+  let INFO = null;
+  let PASSWORD = '';   // تُرسل للسيرفر للتحقق عند كل عملية
+  const PW_KEY = 'alfarah_approval_password';   // حفظ كلمة المرور على جهاز المدير نفسه فقط
+
+  function savedPassword() {
+    try { return localStorage.getItem(PW_KEY) || ''; } catch (e) { return ''; }
+  }
+  function forgetSavedPassword() {
+    try { localStorage.removeItem(PW_KEY); } catch (e) {}
+    $('forgetPw').style.display = 'none';
+  }
+  function refreshForgetButton() {
+    $('forgetPw').style.display = savedPassword() ? 'block' : 'none';
+  }
 
   function show(id, on) { $(id).style.display = on ? 'block' : 'none'; }
 
@@ -165,15 +195,34 @@
     $('loginErr').textContent = '';
     api('getApprovalInfo', { token: TOKEN, password: pw })
       .then(function (info) {
-        PASSWORD = pw; $('pw').value = ''; $('pw').type = 'password'; $('showPw').checked = false;
+        PASSWORD = pw;
+        if ($('rememberPw').checked) {
+          try { localStorage.setItem(PW_KEY, pw); } catch (e) {}
+        } else {
+          forgetSavedPassword();
+        }
+        $('pw').value = ''; $('pw').type = 'password'; $('showPw').checked = false;
         render(info);
       })
       .catch(function (e) {
         $('enter').disabled = false; $('enter').textContent = 'دخول';
-        $('loginErr').textContent = (e && e.message) || 'حدث خطأ، حاول مرة أخرى';
+        const msg = (e && e.message) || 'حدث خطأ، حاول مرة أخرى';
+        if (msg.indexOf('كلمة المرور غير صحيحة') > -1 && pw === savedPassword()) {
+          forgetSavedPassword();
+          $('pw').value = '';
+          $('loginErr').textContent = 'كلمة المرور المحفوظة غير صحيحة فتم مسحها. اكتب كلمة المرور الحالية.';
+        } else {
+          $('loginErr').textContent = msg;
+        }
       });
   }
-  $('enter').addEventListener('click', enter);
+  $('login').addEventListener('submit', function (ev) { ev.preventDefault(); enter(); });
+  $('forgetPw').addEventListener('click', function () {
+    forgetSavedPassword();
+    $('pw').value = '';
+    $('loginErr').textContent = 'تم مسح كلمة المرور المحفوظة من هذا الجهاز.';
+    $('pw').focus();
+  });
   $('showPw').addEventListener('change', function () {
     $('pw').type = this.checked ? 'text' : 'password';
     $('pw').focus();
@@ -195,7 +244,7 @@
     res.innerHTML = '';
     const t = document.createElement('div'); t.className = 'tick'; t.textContent = ok ? '✓' : '✕';
     const m = document.createElement('div'); m.className = 'big';
-    m.textContent = ok ? ' تمت الموافقة على الطلب' : 'عدم الموافقة على الطلب';
+    m.textContent = ok ? 'تمت الموافقة على الطلب' : 'تم رفض الطلب';
     res.appendChild(t); res.appendChild(m);
     if (when) {
       const w = document.createElement('div'); w.style.color = 'var(--muted)';
@@ -206,9 +255,11 @@
 
   function render(info) {
     if (!info) return fatal('تعذر قراءة بيانات الطلب، راجع الإدارة.');
+    INFO = info;
     show('login', false);
 
     $('info').innerHTML = '';
+    addRow('الحالة', info.pending ? 'بانتظار رد المسؤول' : (info.approved ? 'تمت الموافقة' : 'تم الرفض'));
     addRow('الموظف', info.name);
     addRow('القسم', info.dept);
     addRow('نوع الإجازة', info.type);
@@ -218,6 +269,7 @@
     if (info.remaining !== null && info.remaining !== undefined) {
       addRow('الرصيد الحالي', info.remaining + ' يوم (من ' + info.category + ' سنوياً)');
     }
+    if (info.manager) addRow('مسؤول القسم', info.manager);
     if (info.substitute) addRow('الموظف البديل', info.substitute);
     if (info.reason) addRow('السبب', info.reason);
     show('box', true);
@@ -227,6 +279,8 @@
       return;
     }
 
+    $('approve').textContent = 'موافقة';
+    $('reject').textContent = 'رفض';
     if (!info.enough) {
       $('warn').textContent = '⚠️ تنبيه: رصيد الموظف الحالي أقل من المدة المطلوبة.';
       show('warn', true);
@@ -237,8 +291,8 @@
   // ---------- القرار ----------
   function choose(c) {
     choice = c;
-    $('confirmText').textContent =
-      c === 'approve' ? 'تأكيد الموافقة على الطلب؟' : 'تأكيد عدم الموافقة على الطلب؟';
+    const who = INFO ? ' إجازة ' + INFO.name + ' من ' + INFO.from + ' إلى ' + INFO.to : ' الطلب';
+    $('confirmText').textContent = c === 'approve' ? 'تأكيد الموافقة على' + who + '؟' : 'تأكيد رفض' + who + '؟';
     $('err').textContent = '';
     show('actions', false); show('confirm', true);
   }
@@ -266,8 +320,12 @@
   if (!TOKEN) {
     fatal('الرابط غير صالح.');
   } else {
-    $('pw').focus();
+    const saved = savedPassword();
+    if (saved) $('pw').value = saved;   // تعبئة تلقائية على نفس الجهاز/المتصفح
+    refreshForgetButton();
+    if (!saved) $('pw').focus();
   }
 </script>
+<script src="pwa.js" defer></script>
 </body>
 </html>
