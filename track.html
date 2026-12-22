@@ -2,9 +2,17 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>متابعة طلب إجازة - مجمع الفرح السكني</title>
+<meta name="theme-color" content="#123f53">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="إجازات الفرح">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -138,7 +146,7 @@
   const STATES = {
     approved: { ico: '✓', title: 'تمت الموافقة على طلبك', note: 'نتمنى لك إجازة سعيدة.' },
     rejected: { ico: '✕', title: 'تم رفض طلبك', note: 'لمزيد من التفاصيل يرجى مراجعة الإدارة.' },
-    pending:  { ico: '⏳', title: 'طلبك قيد المراجعة', note: 'لم يصدر القرار بعد، حدّث الصفحة لاحقاً.' }
+    pending:  { ico: '⏳', title: 'طلبك بانتظار رد المسؤول', note: 'لم يصدر القرار بعد، حدّث الصفحة لاحقاً.' }
   };
 
   // 2026-02-01 → 01/02/2026  (ويُبقي الوقت إن وُجد)
@@ -162,19 +170,20 @@
 
   function render(r) {
     const st = STATES[r.state] || STATES.pending;
-    $('status').className = 'status ' + (STATES[r.state] ? r.state : 'pending');
+    $('status').className = 'status ' + (r.state === 'approved' || r.state === 'rejected' ? r.state : 'pending');
     $('ico').textContent = st.ico;
     $('stTitle').textContent = st.title;
-    $('stNote').textContent = st.note;
+    $('stNote').textContent = st.note + (r.state === 'pending' && r.manager ? ' الطلب الآن عند مسؤول القسم: ' + r.manager + '.' : '');
     const dl = $('details'); dl.innerHTML = '';
     addRow(dl, 'رقم الطلب', r.id);
     addRow(dl, 'نوع الإجازة', r.type);
     addRow(dl, 'من تاريخ', fmt(r.from));
     addRow(dl, 'إلى تاريخ', fmt(r.to));
     addRow(dl, 'عدد الأيام', String(r.days));
+    if (r.manager) addRow(dl, 'مسؤول القسم', r.manager);
     if (r.substitute) addRow(dl, 'الموظف البديل', r.substitute);
     addRow(dl, 'تاريخ تقديم الطلب', fmt(r.submitted));
-    if (r.state !== 'pending' && r.decidedAt) addRow(dl, 'تاريخ القرار', fmt(r.decidedAt));
+    if ((r.state === 'approved' || r.state === 'rejected') && r.decidedAt) addRow(dl, 'تاريخ القرار', fmt(r.decidedAt));
     $('form').style.display = 'none';
     $('result').style.display = 'block';
   }
@@ -189,7 +198,6 @@
     api('trackRequest', { id: rid, name: name })
       .then(function (r) {
         $('btn').disabled = false; $('btn').textContent = 'عرض حالة الطلب';
-        try { localStorage.setItem('leave_last', JSON.stringify({ id: String(r.id), name: r.name })); } catch (e) {}
         render(r);
       })
       .catch(function (e) {
@@ -214,15 +222,13 @@
     list.forEach(function (e) { const o = document.createElement('option'); o.value = e.name; dl.appendChild(o); });
   }).catch(function () {});
 
-  // تعبئة تلقائية: من رابط صفحة النجاح (?id=..&n=..) أو من آخر طلب على هذا الجهاز
+  // تعبئة الاسم والرقم من الرابط إن وُجدا.
   (function () {
     const q = new URLSearchParams(location.search);
-    let id = q.get('id') || '', name = q.get('n') || '';
-    if (!id || !name) {
-      try { const last = JSON.parse(localStorage.getItem('leave_last') || 'null'); if (last) { id = id || last.id; name = name || last.name; } } catch (e) {}
-    }
-    if (id && name) { $('rid').value = id; $('name').value = name; check(); }
+    if (q.get('id')) $('rid').value = q.get('id');
+    if (q.get('n')) $('name').value = q.get('n');
   })();
 </script>
+<script src="pwa.js" defer></script>
 </body>
 </html>
