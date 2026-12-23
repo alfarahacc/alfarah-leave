@@ -2,7 +2,7 @@
 // يخزّن هيكل الصفحات والملفات المحلية فقط. لا يخزّن أبداً طلبات API أو POST.
 'use strict';
 
-var CACHE = 'alfarah-leave-v2';
+var CACHE = 'alfarah-leave-v3';
 var SHELL = [
   './',
   './index.html',
