@@ -419,10 +419,15 @@
     if (countDays(data.from, data.to) < 1) return showError('الفترة المختارة كلها يوم جمعة، اختر تاريخاً آخر');
 
     $('btn').disabled = true; $('btn').textContent = 'جارٍ الإرسال...';
-    // نفتح تبويباً فارغاً الآن من ضغطة المستخدم حتى لا يمنع المتصفح فتح واتساب بعد رد الخادم.
+    // على الهاتف والتطبيق المثبت لا نفتح تبويباً قبل الإرسال، لأن الانتقال إليه قد يوقف طلب الخادم.
+    // نرسل أولاً ونحفظ الطلب، ثم ننتقل إلى واتساب مباشرة. على الحاسوب نفتح تبويباً فارغاً من الضغطة.
+    var isMobile = (window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
+      (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || !!navigator.standalone;
     var waWindow = null;
-    try { waWindow = window.open('about:blank', '_blank'); } catch (e) { waWindow = null; }
-    if (waWindow) { try { waWindow.opener = null; } catch (e) {} }
+    if (!isMobile) {
+      try { waWindow = window.open('about:blank', '_blank'); } catch (e) { waWindow = null; }
+      if (waWindow) { try { waWindow.opener = null; } catch (e) {} }
+    }
     api('submitRequest', data)
       .then(function (res) {
         $('form').style.display = 'none';
@@ -444,8 +449,11 @@
           w.href = res.wa; w.style.display = 'inline-block';
           w.textContent = 'فتح واتساب واختيار الشخص الذي سترسل له الطلب';
           $('waNote').style.display = 'block';
-          // الانتقال مباشرة إلى واتساب في التبويب الجديد؛ شاشة النجاح تبقى هنا.
-          if (waWindow && !waWindow.closed) {
+          // الانتقال مباشرة إلى واتساب بعد حفظ الطلب؛ على الهاتف في نفس النافذة حتى لا يضيع الإرسال.
+          if (isMobile) {
+            try { sessionStorage.setItem('leaveSuccess', JSON.stringify({ res: res, name: data.name })); } catch (e) {}
+            setTimeout(function () { window.location.href = res.wa; }, 500);
+          } else if (waWindow && !waWindow.closed) {
             waWindow.location.href = res.wa;
           } else {
             var opened = null;
@@ -466,8 +474,22 @@
       });
   });
 
+  // عند الرجوع من واتساب على الهاتف نعيد شاشة النجاح برقم الطلب بدل نموذج فارغ.
+  try {
+    var savedSuccess = JSON.parse(sessionStorage.getItem('leaveSuccess') || 'null');
+    if (savedSuccess && savedSuccess.res && savedSuccess.res.id) {
+      $('form').style.display = 'none';
+      $('num').textContent = savedSuccess.res.id;
+      $('trackBtn').href = 'track.html?id=' + encodeURIComponent(savedSuccess.res.id) + '&n=' + encodeURIComponent(savedSuccess.name || '');
+      $('mgrline').textContent = 'تم إرسال طلبك وحفظه. رقم الطلب أعلاه لمراجعة الإدارة ومتابعة الحالة.';
+      if (savedSuccess.res.wa) { $('waBtn').href = savedSuccess.res.wa; $('waBtn').style.display = 'inline-block'; $('waNote').style.display = 'block'; }
+      $('done').style.display = 'block';
+    }
+  } catch (e) {}
+
   $('again').addEventListener('click', function () {
     pendingRequestKey = '';
+    try { sessionStorage.removeItem('leaveSuccess'); } catch (e) {}
     $('form').reset(); $('dept').value = ''; $('from').value = ''; $('to').value = '';
     hideBalance(); updateDays();
     $('waBtn').style.display = 'none'; $('waNote').style.display = 'none';
