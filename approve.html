@@ -105,6 +105,8 @@
     <p class="big" style="margin:0 0 6px">🔒 أدخل كلمة المرور للمتابعة</p>
     <input class="pw" id="pw" type="password" autocomplete="current-password" placeholder="كلمة المرور">
     <label class="showpw"><input type="checkbox" id="showPw"> إظهار كلمة المرور</label>
+    <label class="showpw"><input type="checkbox" id="rememberPw" checked> تذكّر كلمة المرور على هذا الجهاز</label>
+    <button class="btn ghost" id="forgetPw" type="button" style="display:none">نسيان كلمة المرور المحفوظة</button>
     <button class="btn ok" id="enter" type="button">دخول</button>
     <div class="err" id="loginErr"></div>
   </div>
@@ -148,7 +150,17 @@
 
   const $ = id => document.getElementById(id);
   let choice = null;
-  let PASSWORD = '';   // تُحفظ في الذاكرة فقط وتُرسل للسيرفر للتحقق عند كل عملية
+  let PASSWORD = '';
+  const PW_KEY = 'alfarah_approval_password';
+  function savedPassword() { try { return localStorage.getItem(PW_KEY) || ''; } catch (e) { return ''; } }
+  function forgetSavedPassword() {
+    try { localStorage.removeItem(PW_KEY); } catch (e) {}
+    $('forgetPw').style.display = 'none';
+  }
+  (function () {
+    const saved = savedPassword();
+    if (saved) { $('pw').value = saved; $('forgetPw').style.display = 'inline-block'; }
+  })();
 
   function show(id, on) { $(id).style.display = on ? 'block' : 'none'; }
 
@@ -165,15 +177,22 @@
     $('loginErr').textContent = '';
     api('getApprovalInfo', { token: TOKEN, password: pw })
       .then(function (info) {
-        PASSWORD = pw; $('pw').value = ''; $('pw').type = 'password'; $('showPw').checked = false;
+        PASSWORD = pw;
+        if ($('rememberPw').checked) {
+          try { localStorage.setItem(PW_KEY, pw); } catch (e) {}
+          $('forgetPw').style.display = 'inline-block';
+        } else { forgetSavedPassword(); }
+        $('pw').value = ''; $('pw').type = 'password'; $('showPw').checked = false;
         render(info);
       })
       .catch(function (e) {
         $('enter').disabled = false; $('enter').textContent = 'دخول';
+        if (savedPassword() && savedPassword() === pw) { forgetSavedPassword(); $('pw').value = ''; }
         $('loginErr').textContent = (e && e.message) || 'حدث خطأ، حاول مرة أخرى';
       });
   }
   $('enter').addEventListener('click', enter);
+  $('forgetPw').addEventListener('click', function () { forgetSavedPassword(); $('pw').value = ''; $('pw').focus(); });
   $('showPw').addEventListener('change', function () {
     $('pw').type = this.checked ? 'text' : 'password';
     $('pw').focus();
