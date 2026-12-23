@@ -10,20 +10,12 @@ async function api(action, data) {
   let res;
   try {
     // text/plain يمنع طلب الفحص المسبق (preflight) الذي لا يدعمه Apps Script
-    const controller = new AbortController();
-    const timer = setTimeout(function () { controller.abort(); }, 30000);
-    try {
-      res = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ action: action, data: data || {} }),
-        signal: controller.signal
-      });
-    } finally { clearTimeout(timer); }
+    res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: action, data: data || {} })
+    });
   } catch (e) {
-    if (e && e.name === 'AbortError') {
-      throw new Error('تأخر رد الخادم. قبل إعادة الإرسال تحقق من حالة طلبك، فقد يكون وصل فعلاً.');
-    }
     throw new Error('تعذر الاتصال بالخادم، تحقق من الإنترنت وحاول مرة أخرى.');
   }
   let json;

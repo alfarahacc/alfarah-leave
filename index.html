@@ -2,16 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>طلب إجازة - مجمع الفرح السكني</title>
-<meta name="theme-color" content="#123f53">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="إجازات الفرح">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <script>
   // روابط المسؤول القديمة (?t=...) تُحوَّل إلى صفحة القرار
   if (/[?&]t=/.test(location.search)) location.replace('approve.html' + location.search);
@@ -93,12 +85,6 @@
     display: none; background: rgba(179,38,30,.1); color: var(--error);
     border: 1px solid var(--error); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px;
   }
-  .bal-load { display: none; color: var(--muted); font-size: .92rem; margin: 4px 0 14px; }
-  .bal { display: none; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 16px; }
-  .bal .b { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; text-align: center; }
-  .bal .b span { display: block; color: var(--muted); font-size: .82rem; }
-  .bal .b.neg strong { color: var(--error); }
-  .over { color: var(--error); font-weight: 600; }
   #done { display: none; text-align: center; padding: 18px 6px; }
   #done .tick {
     width: 64px; height: 64px; border-radius: 50%; background: var(--accent); color: #fff;
@@ -160,8 +146,8 @@
         <input id="dept" type="text" readonly placeholder="يظهر تلقائياً بعد اختيار الاسم">
       </div>
 
-      <div class="bal-load" id="balLoad" style="display:none">جارٍ تحميل رصيدك...</div>
-      <div class="bal" id="bal" aria-live="polite" style="display:none">
+      <div class="bal-load" id="balLoad">جارٍ تحميل رصيدك...</div>
+      <div class="bal" id="bal" aria-live="polite">
         <div class="b"><span>الرصيد السنوي</span><strong id="balTotal">—</strong></div>
         <div class="b"><span>المستهلك</span><strong id="balUsed">—</strong></div>
         <div class="b" id="balLeftBox"><span>المتبقي</span><strong id="balLeft">—</strong></div>
@@ -229,8 +215,7 @@
       <p style="color:var(--muted)" id="mgrline">احتفظ بالرقم لمراجعة الإدارة.</p>
       <a id="waBtn" class="link-btn" target="_blank" rel="noopener"
          style="display:none;text-decoration:none;background:#25d366;color:#fff;border-color:#25d366">
-         فتح واتساب واختيار الشخص الذي سترسل له الطلب</a>
-      <p id="waNote" style="display:none;color:var(--muted)">سيفتح واتساب الآن؛ اختر الشخص الذي تريد إرسال الطلب له ثم اضغط إرسال. تبقى شاشة النجاح هذه برقم الطلب في الصفحة الأصلية.</p>
+         إرسال الطلب إلى المسؤول عبر واتساب</a>
       <br>
       <a id="trackBtn" class="link-btn" href="track.html" style="display:inline-block;text-decoration:none">تتبّع حالة طلبي</a>
       <br>
@@ -393,20 +378,12 @@
     }
   }
 
-  let pendingRequestKey = '';
-  function newRequestKey() {
-    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-    return 'req-' + Date.now() + '-' + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2);
-  }
-  $('form').addEventListener('input', function () { pendingRequestKey = ''; });
-
   $('btn').addEventListener('click', function () {
     showError('');
     const data = {
       name: $('name').value.trim(), type: $('type').value,
       from: $('from').value, to: $('to').value, reason: $('reason').value.trim(),
-      substitute: $('substitute').value.trim(),
-      requestKey: pendingRequestKey || (pendingRequestKey = newRequestKey())
+      substitute: $('substitute').value.trim()
     };
     if (!data.name || !data.type || !data.from || !data.to) {
       return showError('يرجى تعبئة جميع الحقول المميزة بنجمة (*)');
@@ -419,84 +396,32 @@
     if (countDays(data.from, data.to) < 1) return showError('الفترة المختارة كلها يوم جمعة، اختر تاريخاً آخر');
 
     $('btn').disabled = true; $('btn').textContent = 'جارٍ الإرسال...';
-    // على الهاتف والتطبيق المثبت لا نفتح تبويباً قبل الإرسال، لأن الانتقال إليه قد يوقف طلب الخادم.
-    // نرسل أولاً ونحفظ الطلب، ثم ننتقل إلى واتساب مباشرة. على الحاسوب نفتح تبويباً فارغاً من الضغطة.
-    var isMobile = (window.matchMedia && matchMedia('(pointer: coarse)').matches) ||
-      (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || !!navigator.standalone;
-    var waWindow = null;
-    if (!isMobile) {
-      try { waWindow = window.open('about:blank', '_blank'); } catch (e) { waWindow = null; }
-      if (waWindow) { try { waWindow.opener = null; } catch (e) {} }
-    }
     api('submitRequest', data)
       .then(function (res) {
         $('form').style.display = 'none';
-        pendingRequestKey = '';
         $('num').textContent = res.id;
         $('trackBtn').href = 'track.html?id=' + encodeURIComponent(res.id) + '&n=' + encodeURIComponent(data.name);
-        const managerText = res.notifyStatus === 'duplicate'
-          ? 'هذا الطلب مسجل سابقاً، وحالته الحالية تظهر في صفحة المتابعة.'
-          : 'ذهب طلبك إلى مسؤول القسم' + (res.manager ? ' ' + res.manager : '') + ' للقرار.';
-        $('mgrline').textContent = managerText + ' ' + (
-          res.notifyStatus === 'sent' ? 'أُرسل إشعار بريدي إلى ' + res.recipientRole + ' ' + res.manager + ' وفيه رابط الموافقة أو الرفض.' :
-          res.notifyStatus === 'no_email' ? 'لكن لا يوجد بريد مسجل لـ' + res.recipientRole + ' ' + res.manager + ' فلم يصله إشعار تلقائي؛ أُبلغت الإدارة، ويمكنك إرسال الرابط عبر واتساب واختيار الشخص بنفسك.' :
-          res.notifyStatus === 'no_manager' ? 'لكن لا يوجد مسؤول قسم مسجل لقسمك فلم يُرسل إشعار تلقائي؛ أُبلغت الإدارة لمراجعته.' :
-          res.notifyStatus === 'duplicate' ? 'لم يُنشأ طلب جديد ولم يُعد إرسال الإشعار.' :
-          'لكن تعذر إرسال الإشعار التلقائي؛ أُبلغت الإدارة، ويمكنك إرسال الرابط عبر واتساب واختيار الشخص بنفسك.');
+        try { localStorage.setItem('leave_last', JSON.stringify({ id: String(res.id), name: data.name })); } catch (e) {}
+        $('mgrline').textContent = res.manager
+          ? (res.notified ? 'تم إرسال طلبك إلى ' + res.manager + ' للموافقة.' : 'تم تسجيل طلبك، وسيراجعه ' + res.manager + '.')
+          : 'تم تسجيل طلبك وستراجعه الإدارة.';
         $('done').style.display = 'block';
         var w = $('waBtn');
-        if (res.wa) {
-          w.href = res.wa; w.style.display = 'inline-block';
-          w.textContent = 'فتح واتساب واختيار الشخص الذي سترسل له الطلب';
-          $('waNote').style.display = 'block';
-          // الانتقال مباشرة إلى واتساب بعد حفظ الطلب؛ على الهاتف في نفس النافذة حتى لا يضيع الإرسال.
-          if (isMobile) {
-            try { sessionStorage.setItem('leaveSuccess', JSON.stringify({ res: res, name: data.name })); } catch (e) {}
-            setTimeout(function () { window.location.href = res.wa; }, 500);
-          } else if (waWindow && !waWindow.closed) {
-            waWindow.location.href = res.wa;
-          } else {
-            var opened = null;
-            try { opened = window.open(res.wa, '_blank', 'noopener'); } catch (e) { opened = null; }
-            if (!opened) {
-              $('waNote').textContent = 'منع المتصفح الفتح التلقائي لواتساب؛ اضغط الزر أعلاه لفتحه واختيار الشخص الذي سترسل له الطلب بنفسك. رقم الطلب باقٍ في هذه الصفحة.';
-            }
-          }
-        } else {
-          w.style.display = 'none'; $('waNote').style.display = 'none';
-          if (waWindow && !waWindow.closed) waWindow.close();
-        }
+        if (res.wa) { w.href = res.wa; w.style.display = 'inline-block'; } else { w.style.display = 'none'; }
       })
       .catch(function (e) {
-        if (waWindow && !waWindow.closed) waWindow.close();
         $('btn').disabled = false; $('btn').textContent = 'إرسال الطلب';
         showError(e.message || 'حدث خطأ، حاول مرة أخرى');
       });
   });
 
-  // عند الرجوع من واتساب على الهاتف نعيد شاشة النجاح برقم الطلب بدل نموذج فارغ.
-  try {
-    var savedSuccess = JSON.parse(sessionStorage.getItem('leaveSuccess') || 'null');
-    if (savedSuccess && savedSuccess.res && savedSuccess.res.id) {
-      $('form').style.display = 'none';
-      $('num').textContent = savedSuccess.res.id;
-      $('trackBtn').href = 'track.html?id=' + encodeURIComponent(savedSuccess.res.id) + '&n=' + encodeURIComponent(savedSuccess.name || '');
-      $('mgrline').textContent = 'تم إرسال طلبك وحفظه. رقم الطلب أعلاه لمراجعة الإدارة ومتابعة الحالة.';
-      if (savedSuccess.res.wa) { $('waBtn').href = savedSuccess.res.wa; $('waBtn').style.display = 'inline-block'; $('waNote').style.display = 'block'; }
-      $('done').style.display = 'block';
-    }
-  } catch (e) {}
-
   $('again').addEventListener('click', function () {
-    pendingRequestKey = '';
-    try { sessionStorage.removeItem('leaveSuccess'); } catch (e) {}
     $('form').reset(); $('dept').value = ''; $('from').value = ''; $('to').value = '';
     hideBalance(); updateDays();
-    $('waBtn').style.display = 'none'; $('waNote').style.display = 'none';
+    $('waBtn').style.display = 'none';
     $('btn').disabled = false; $('btn').textContent = 'إرسال الطلب';
     $('done').style.display = 'none'; $('form').style.display = 'block';
   });
 </script>
-<script src="pwa.js" defer></script>
 </body>
 </html>
